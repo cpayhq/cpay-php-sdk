@@ -73,7 +73,7 @@ final class PublicCheckout extends BaseApi
         return $this->createCharge($checkoutIdentifier, 'saleTokenCharge', $query);
     }
 
-    private function getChargeInfo(string $chargeId, string $type, ?array $query = []): array
+    private function getChargeInfo(string $chargeId, string $type, ?array $query, ?string $accessToken): array
     {
         $url = $this->config->getApiUrl() . "/api/checkout-client/$chargeId/$type";
 
@@ -82,7 +82,7 @@ final class PublicCheckout extends BaseApi
             $params['query'] = $query;
         }
 
-        $response = $this->sendRequest('GET', $url, $params);
+        $response = $this->sendRequest('GET', $url, $this->withCheckoutAccess($params, $accessToken));
         $result = $this->decodeResponse($response);
 
         if ($response->getStatusCode() == 200) {
@@ -94,23 +94,23 @@ final class PublicCheckout extends BaseApi
         }
     }
 
-    public function chargeInfo(string $chargeId, ?array $query = []): array
+    public function chargeInfo(string $chargeId, ?array $query = [], ?string $accessToken = null): array
     {
-        return $this->getChargeInfo($chargeId, 'charge', $query);
+        return $this->getChargeInfo($chargeId, 'charge', $query, $accessToken);
     }
 
-    public function saleTokenChargeInfo(string $chargeId, ?array $query = []): array
+    public function saleTokenChargeInfo(string $chargeId, ?array $query = [], ?string $accessToken = null): array
     {
-        return $this->getChargeInfo($chargeId, 'saleTokenCharge', $query);
+        return $this->getChargeInfo($chargeId, 'saleTokenCharge', $query, $accessToken);
     }
 
-    public function updateCustomerDetailByCharge(string $chargeId, array $data): ?array
+    public function updateCustomerDetailByCharge(string $chargeId, array $data, ?string $accessToken = null): ?array
     {
         $url = $this->config->getApiUrl() . "/api/checkout-client/$chargeId/customerDetails";
 
-        $response = $this->sendRequest('POST', $url, [
+        $response = $this->sendRequest('POST', $url, $this->withCheckoutAccess([
             'json' => $data,
-        ]);
+        ], $accessToken));
         $result = $this->decodeResponse($response);
 
         if ($response->getStatusCode() == 200) {
@@ -122,11 +122,11 @@ final class PublicCheckout extends BaseApi
         }
     }
 
-    public function createWalletByCharge(string $chargeId, string $currencyId): ?array
+    public function createWalletByCharge(string $chargeId, string $currencyId, ?string $accessToken = null): ?array
     {
         $url = $this->config->getApiUrl() . "/api/checkout-client/$chargeId/wallet/$currencyId";
 
-        $response = $this->sendRequest('POST', $url);
+        $response = $this->sendRequest('POST', $url, $this->withCheckoutAccess([], $accessToken));
         $result = $this->decodeResponse($response);
 
         if ($response->getStatusCode() == 200) {
@@ -136,5 +136,14 @@ final class PublicCheckout extends BaseApi
         if ($response->getStatusCode() !== 200) {
             throw new Exception($result['message']);
         }
+    }
+
+    private function withCheckoutAccess(array $params, ?string $accessToken): array
+    {
+        if ($accessToken !== null) {
+            $params['headers']['x-checkout-access-token'] = $accessToken;
+        }
+
+        return $params;
     }
 }
